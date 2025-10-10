@@ -12,6 +12,7 @@ bun.lockb
 .aider*
 litellm_results.jsonl
 secrets.toml
+scratch/
 .gitignore
 litellm/proxy/litellm_secrets.toml
 litellm/proxy/api_log.json
