@@ -155,10 +155,10 @@ async def test_github_copilot_responses_api_with_litellm():
         mock_auth_instance.get_api_base.return_value = "https://api.githubcopilot.com"
 
         # Get the config through litellm's provider system
-        from litellm.utils import LiteLLMUtils
+        from litellm.utils import ProviderConfigManager
         from litellm.types.utils import LlmProviders
 
-        config = LiteLLMUtils.get_provider_responses_api_config(
+        config = ProviderConfigManager.get_provider_responses_api_config(
             provider=LlmProviders.GITHUB_COPILOT,
             model="github_copilot/gpt-4o"
         )
@@ -179,3 +179,69 @@ def test_github_copilot_responses_api_fallback_base_url():
     # Should fallback to default URL
     url = config.get_complete_url(api_base=None, litellm_params={})
     assert url == "https://api.githubcopilot.com/responses"
+
+
+def test_github_copilot_responses_api_extra_headers_preserved():
+    """Test that extra_headers from config are preserved."""
+    config = GithubCopilotResponsesAPIConfig()
+
+    # Mock authenticator
+    config.authenticator = MagicMock()
+    config.authenticator.get_api_key.return_value = "gh.test-key"
+
+    # Pre-populate headers with extra headers (as they would come from config)
+    headers = {
+        "editor-version": "vscode/1.104.2",
+        "user-agent": "GitHubCopilotChat/0.31.3",
+        "editor-plugin-version": "copilot-chat/0.31.3",
+        "Copilot-Integration-Id": "vscode-chat"
+    }
+
+    # Call validate_environment
+    updated_headers = config.validate_environment(
+        headers=headers,
+        model="github_copilot/claude-opus-4",
+        litellm_params=GenericLiteLLMParams()
+    )
+
+    # Verify that original headers are preserved
+    assert updated_headers["editor-version"] == "vscode/1.104.2"
+    assert updated_headers["user-agent"] == "GitHubCopilotChat/0.31.3"
+    assert updated_headers["editor-plugin-version"] == "copilot-chat/0.31.3"
+    assert updated_headers["Copilot-Integration-Id"] == "vscode-chat"
+
+    # Verify that auth headers are added
+    assert "Authorization" in updated_headers
+    assert updated_headers["Authorization"] == "Bearer gh.test-key"
+
+    # Verify X-Initiator is added
+    assert updated_headers["X-Initiator"] == "user"
+
+
+def test_github_copilot_responses_api_extra_headers_x_initiator_override():
+    """Test that X-Initiator can be overridden via extra_headers."""
+    config = GithubCopilotResponsesAPIConfig()
+
+    # Mock authenticator
+    config.authenticator = MagicMock()
+    config.authenticator.get_api_key.return_value = "gh.test-key"
+
+    # Pre-populate headers with X-Initiator override
+    headers = {
+        "X-Initiator": "agent",  # Override the default
+        "editor-version": "vscode/1.104.2"
+    }
+
+    # Call validate_environment
+    updated_headers = config.validate_environment(
+        headers=headers,
+        model="github_copilot/claude-opus-4",
+        litellm_params=GenericLiteLLMParams()
+    )
+
+    # Verify X-Initiator was not overridden (preserved user's value)
+    assert updated_headers["X-Initiator"] == "agent"
+
+    # Verify other headers are still there
+    assert updated_headers["editor-version"] == "vscode/1.104.2"
+    assert updated_headers["Authorization"] == "Bearer gh.test-key"

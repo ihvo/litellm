@@ -72,9 +72,10 @@ class GithubCopilotResponsesAPIConfig(OpenAIResponsesAPIConfig):
             "Authorization": f"Bearer {dynamic_api_key}",
         })
 
-        # Add X-Initiator header based on input content
+        # Add X-Initiator header if not already set
         # Default to "user" unless we detect agent-initiated patterns
-        headers["X-Initiator"] = "user"  # Will be enhanced with input analysis
+        if "X-Initiator" not in headers:
+            headers["X-Initiator"] = "user"  # Will be enhanced with input analysis
 
         # Add Copilot-Vision-Request header if input contains images
         # This will be set in transform_responses_api_request when we have access to input
@@ -157,12 +158,13 @@ class GithubCopilotResponsesAPIConfig(OpenAIResponsesAPIConfig):
         Returns:
             Transformed request parameters
         """
-        # Analyze input to determine initiator
-        initiator = self._determine_initiator_from_input(input)
-        headers["X-Initiator"] = initiator
+        # Analyze input to determine initiator (only if not already set)
+        if "X-Initiator" not in headers:
+            initiator = self._determine_initiator_from_input(input)
+            headers["X-Initiator"] = initiator
 
-        # Check for vision content
-        if self._has_vision_content_in_input(input):
+        # Check for vision content (only if not already set)
+        if "Copilot-Vision-Request" not in headers and self._has_vision_content_in_input(input):
             headers["Copilot-Vision-Request"] = "true"
             verbose_logger.debug("Vision content detected, adding Copilot-Vision-Request header")
 
